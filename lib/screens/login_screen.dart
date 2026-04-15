@@ -1,22 +1,18 @@
 import 'dart:convert';
 import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  bool _obscurePassword = true;
-  bool _rememberMe = true;
-  final TextEditingController _userController = TextEditingController();
-  final TextEditingController _passController = TextEditingController();
-  bool _isLoading = false;
+  bool _obscurePassword = true, _rememberMe = true, _isLoading = false;
+  final _userController = TextEditingController(),
+      _passController = TextEditingController();
   String? _jwtToken;
 
   @override
@@ -27,104 +23,47 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    final uri = Uri.parse('http://10.0.2.2:3000/api/login');
     setState(() => _isLoading = true);
-
     try {
-      final response = await http.post(
-        uri,
+      final res = await http.post(
+        Uri.parse('http://10.0.2.2:3000/api/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'username': _userController.text.trim(),
           'password': _passController.text.trim(),
         }),
       );
-
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        _jwtToken = data['token'] as String?;
-
-        if (_jwtToken != null && _jwtToken!.isNotEmpty) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Login exitoso')));
-          // Aquí puedes guardar el token y navegar a la siguiente pantalla.
-        } else {
-          throw Exception('Token no recibido');
-        }
-      } else {
-        final data = jsonDecode(response.body);
-        final errorMessage = data['message'] ?? response.reasonPhrase;
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data['token'] != null) {
+        _jwtToken = data['token'];
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Error: $errorMessage')));
+        ).showSnackBar(const SnackBar(content: Text('Login exitoso')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: ${data['message'] ?? res.reasonPhrase}'),
+          ),
+        );
       }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fallo al iniciar sesión: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Fallo al iniciar sesión: $e')));
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-
     return Scaffold(
       body: Stack(
         children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0B1222), Color(0xFF151F36)],
-              ),
-            ),
-          ),
-          Positioned(
-            left: -80,
-            top: -80,
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: const BoxDecoration(
-                color: Color.fromRGBO(255, 255, 255, 0.12),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            right: -60,
-            top: 100,
-            child: Container(
-              width: 120,
-              height: 120,
-              decoration: const BoxDecoration(
-                color: Color.fromRGBO(255, 255, 255, 0.14),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            right: -80,
-            bottom: -80,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: const BoxDecoration(
-                color: Color.fromRGBO(255, 255, 255, 0.1),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
+          _bg(),
           Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
@@ -138,8 +77,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: const Color.fromRGBO(255, 255, 255, 0.18),
                     width: 1.2,
                   ),
-                  boxShadow: [
-                    const BoxShadow(
+                  boxShadow: const [
+                    BoxShadow(
                       color: Color.fromRGBO(0, 0, 0, 0.35),
                       blurRadius: 32,
                       offset: Offset(0, 20),
@@ -168,9 +107,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Text(
+                          const Text(
                             'WELCOME BACK PLEASE LOGIN TO YOUR ACCOUNT',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Color.fromRGBO(255, 255, 255, 0.72),
                               fontSize: 12,
                               letterSpacing: 1.1,
@@ -178,35 +117,31 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 32),
                           _buildTextField(
-                            label: 'Usuario',
-                            hintText: 'Usuario',
-                            icon: Icons.person_outline,
-                            keyboardType: TextInputType.name,
-                            controller: _userController,
+                            'Usuario',
+                            Icons.person_outline,
+                            _userController,
+                            false,
                           ),
                           const SizedBox(height: 18),
                           _buildTextField(
-                            label: 'Contraseña',
-                            hintText: 'Contraseña',
-                            icon: _obscurePassword
+                            'Contraseña',
+                            _obscurePassword
                                 ? Icons.visibility_off
                                 : Icons.visibility,
-                            keyboardType: TextInputType.visiblePassword,
-                            controller: _passController,
-                            obscureText: _obscurePassword,
-                            onIconTap: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
+                            _passController,
+                            _obscurePassword,
+                            () {
+                              setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              );
                             },
                           ),
                           const SizedBox(height: 20),
                           Row(
                             children: [
                               GestureDetector(
-                                onTap: () => setState(() {
-                                  _rememberMe = !_rememberMe;
-                                }),
+                                onTap: () =>
+                                    setState(() => _rememberMe = !_rememberMe),
                                 child: Container(
                                   width: 24,
                                   height: 24,
@@ -230,9 +165,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Text(
+                              const Text(
                                 'Remember Me',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Color.fromRGBO(255, 255, 255, 0.87),
                                   fontSize: 14,
                                 ),
@@ -290,10 +225,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Center(
+                          const Center(
                             child: Text(
                               "Don't Have an account? Signup",
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Color.fromRGBO(255, 255, 255, 0.68),
                                 fontSize: 13,
                               ),
@@ -313,15 +248,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildTextField({
-    required String label,
-    required String hintText,
-    required IconData icon,
-    required TextInputType keyboardType,
-    required TextEditingController controller,
-    bool obscureText = false,
+  Widget _buildTextField(
+    String label,
+    IconData icon,
+    TextEditingController controller,
+    bool obscure, [
     VoidCallback? onIconTap,
-  }) {
+  ]) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -335,12 +268,11 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
-          keyboardType: keyboardType,
-          obscureText: obscureText,
+          obscureText: obscure,
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             labelText: label,
-            hintText: hintText,
+            hintText: label,
             hintStyle: const TextStyle(
               color: Color.fromRGBO(255, 255, 255, 0.55),
             ),
@@ -383,4 +315,30 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
   }
+
+  Widget _bg() => Stack(
+    children: [
+      Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0B1222), Color(0xFF151F36)],
+          ),
+        ),
+      ),
+      Positioned(left: -80, top: -80, child: _circle(240, 0.12)),
+      Positioned(right: -60, top: 100, child: _circle(120, 0.14)),
+      Positioned(right: -80, bottom: -80, child: _circle(260, 0.1)),
+    ],
+  );
+
+  Widget _circle(double size, double opacity) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: Color.fromRGBO(255, 255, 255, opacity),
+      shape: BoxShape.circle,
+    ),
+  );
 }
